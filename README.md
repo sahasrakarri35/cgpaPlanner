@@ -1,5 +1,7 @@
 # cgpaPlanner
 
+**[Open the live planner](https://sahasrakarri35.github.io/cgpaPlanner/web/)** (works on phones too)
+
 A small C++20 command-line tool for students on the **10-point CBCS scale**. It does two things:
 
 - **Calculates your grades:** SGPA for each semester and your overall CGPA, weighted by credits.
@@ -7,7 +9,7 @@ A small C++20 command-line tool for students on the **10-point CBCS scale**. It 
 
 ## Web page
 
-Open [`web/index.html`](web/index.html) in a browser. There is nothing to install or build. Edit your semesters, move the target, and the page shows the grades to aim for. Your grades stay in that browser; **Save file** and **Open file** use the same JSON format as the command line.
+Use it [online](https://sahasrakarri35.github.io/cgpaPlanner/web/), or open [`web/index.html`](web/index.html) in a browser. There is nothing to install or build. Edit your semesters, move the target, and the page shows the grades to aim for. Your grades stay in that browser; **Save file** and **Open file** use the same JSON format as the command line.
 
 The page has its own JavaScript version of the calculator (`web/engine.js`). `tests/web/parity_test.js` compares it with the C++ program on 300 random transcripts; CTest runs it when Node is installed.
 
