@@ -80,7 +80,7 @@
     } });
     return el("div", { className: "semester" },
       el("div", { className: "sem-head" }, name, c.sgpa, remove),
-      el("div", { className: "cols", ariaHidden: "true" }, ...["Code", "Subject", "Credits", "Grade", "Plan"].map((t) => el("span", { textContent: t }))),
+      el("div", { className: "cols", ariaHidden: "true" }, ...["Code", "Subject", "Credits", "Grade"].map((t) => el("span", { textContent: t }))),
       ...sem.subjects.map((x, j) => renderSubject(sem, x, j, c)), add);
   }
 
@@ -135,14 +135,14 @@
     }
     let choice = cell.plan.querySelector("select");
     if (!choice) {
-      choice = select("Plan", [["", "Suggest"], ...NAMES.map((g) => [g, "I'll get " + g])], x.locked, (g) => { x.locked = g; edited(); });
+      choice = select("Plan", [["", "Suggest a grade"], ...NAMES.map((g) => [g, "I'll get " + g])], x.locked, (g) => { x.locked = g; edited(); });
       cell.plan.replaceChildren(choice);
     }
     const old = cell.plan.querySelector(".aim");
     if (old) old.remove();
     if (!x.locked && aim) {
       const any = result.verdict === "Already met";
-      cell.plan.append(el("span", { className: "aim", textContent: any ? "Any" : aim, title: any ? "Any grade reaches the target" : "Aim for " + aim }));
+      cell.plan.append(el("span", { className: "aim", textContent: any ? "Any grade" : "Aim for " + aim, title: any ? "Any grade reaches the target" : "Aim for " + aim }));
     }
   }
 
