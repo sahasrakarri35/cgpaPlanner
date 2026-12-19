@@ -27,4 +27,7 @@ CreditSummary credit_summary(const Transcript& t);
 // "7.25" (half-up, 2 decimals), or "n/a".
 std::string format_gpa(std::optional<double> v);
 
+// Like format_gpa but rounds down, for a value that must not look higher than it is.
+std::string format_gpa_down(double v);
+
 } // namespace cgpa

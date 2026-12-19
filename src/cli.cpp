@@ -127,7 +127,10 @@ int cmd_predict(const std::string& file, const std::string& target_text,
     out << "Verdict: " << to_string(r.verdict) << "\n";
     out << "Required average: " << format_gpa(r.required_average) << "\n";
     out << "Min CGPA: " << format_gpa(r.min_cgpa) << "\n";
-    out << "Max CGPA: " << format_gpa(r.max_cgpa) << "\n";
+    // Round down when Impossible, so the maximum never looks equal to the target it misses.
+    out << "Max CGPA: "
+        << (r.verdict == Verdict::Impossible ? format_gpa_down(r.max_cgpa) : format_gpa(r.max_cgpa))
+        << "\n";
     if (!r.suggested.empty()) {
         out << "Suggested grades:\n";
         for (const Suggestion& s : r.suggested) {
