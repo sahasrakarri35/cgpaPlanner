@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <tuple>
 
 namespace cgpa {
 namespace {
@@ -108,68 +107,124 @@ std::variant<Problem, SolverError> build_problem(const Transcript& t, double tar
     return p;
 }
 
-struct DpEntry {
-    std::vector<int> effs;   // effective points per free subject so far
-    std::vector<int> chosen; // grade points to suggest per free subject so far
+// Fixed-size bit set over totals 0..size-1, with shift-or for subset-sum reachability.
+class Bits {
+public:
+    explicit Bits(std::size_t size) : words_((size + 63) / 64, 0), size_(size) {}
+    void set(std::size_t i) { words_[i / 64] |= std::uint64_t{1} << (i % 64); }
+    [[nodiscard]] bool test(std::size_t i) const {
+        return i < size_ && ((words_[i / 64] >> (i % 64)) & 1U) != 0;
+    }
+    // this |= (src << k), truncated to size.
+    void or_shifted(const Bits& src, std::size_t k) {
+        const std::size_t word_shift = k / 64;
+        const std::size_t bit_shift = k % 64;
+        for (std::size_t w = words_.size(); w-- > word_shift;) {
+            const std::size_t from = w - word_shift;
+            std::uint64_t v = src.words_[from] << bit_shift;
+            if (bit_shift != 0 && from > 0) {
+                v |= src.words_[from - 1] >> (64 - bit_shift);
+            }
+            words_[w] |= v;
+        }
+        if (const std::size_t extra = words_.size() * 64 - size_; extra != 0) {
+            words_.back() &= ~std::uint64_t{0} >> extra;
+        }
+    }
+
+private:
+    std::vector<std::uint64_t> words_;
+    std::size_t size_;
 };
 
-bool lex_better(const DpEntry& a, const DpEntry& b) {
-    return a.effs < b.effs || (a.effs == b.effs && a.chosen < b.chosen);
+struct Choice {
+    int eff;    // effective points
+    int chosen; // grade points to suggest
+};
+
+// reach[i]: totals that subjects i..n-1 can add using only effective values in [lo, hi].
+std::vector<Bits> reachability(const std::vector<FreeSubject>& free,
+                               const std::vector<std::vector<Choice>>& domains, std::size_t width,
+                               int lo, int hi) {
+    const std::size_t n = free.size();
+    std::vector<Bits> reach(n + 1, Bits(width));
+    reach[n].set(0);
+    for (std::size_t i = n; i-- > 0;) {
+        for (const Choice& c : domains[i]) {
+            if (c.eff >= lo && c.eff <= hi) {
+                reach[i].or_shifted(reach[i + 1], static_cast<std::size_t>(free[i].cq * c.eff));
+            }
+        }
+    }
+    return reach;
 }
 
-// Exact search for the free-subject grades: least free total >= need, then the least spread
-// of effective points, then the lexicographically smallest effective points (input order),
-// then the lowest chosen grades. The state keeps (total, lo, hi) because spread is not
-// decomposable; within a state the lexicographic order is preserved by extension.
+// Exact choice of grades for the free subjects, by the objective in the design doc:
+//  1. least free total >= need;
+//  2. least spread (max - min) of effective points;
+//  3. lexicographically smallest effective points in input order (each effective value maps to
+//     one suggested grade: the floor maps to F, the lowest grade that leaves a retake unchanged).
+// (1) comes from subset-sum reachability. For (2), the least spread is the narrowest window
+// [lo, hi] of effective values that can still hit that total exactly. For (3), within each such
+// window, pick the lowest value per subject that can still finish exactly; keep the smallest.
 std::vector<int> solve_dp(const std::vector<FreeSubject>& free, std::int64_t need) {
-    using Key = std::tuple<std::int64_t, int, int>;
-    std::map<Key, DpEntry> layer{{Key{0, kMaxPoints + 1, -1}, DpEntry{}}};
-    for (const FreeSubject& f : free) {
-        // Effective values: the floor (suggest F, the lowest grade that leaves it unchanged)
-        // and every grade above the floor.
-        std::vector<std::pair<int, int>> domain{{f.floor, 0}};
+    const std::size_t n = free.size();
+    std::vector<std::vector<Choice>> domains(n);
+    std::int64_t max_total = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        domains[i].push_back({free[i].floor, 0});
         for (const Grade& g : grades_ascending()) {
-            if (g.points > f.floor) {
-                domain.emplace_back(g.points, g.points);
+            if (g.points > free[i].floor) {
+                domains[i].push_back({g.points, g.points});
             }
         }
-        std::map<Key, DpEntry> next;
-        for (const auto& [key, entry] : layer) {
-            const auto [total, lo, hi] = key;
-            for (const auto& [eff, chosen] : domain) {
-                DpEntry cand = entry;
-                cand.effs.push_back(eff);
-                cand.chosen.push_back(chosen);
-                const Key k{total + f.cq * eff, std::min(lo, eff), std::max(hi, eff)};
-                auto it = next.find(k);
-                if (it == next.end()) {
-                    next.emplace(k, std::move(cand));
-                } else if (lex_better(cand, it->second)) {
-                    it->second = std::move(cand);
-                }
-            }
+        max_total += free[i].cq * kMaxPoints;
+    }
+    const auto width = static_cast<std::size_t>(max_total) + 1;
+
+    const std::vector<Bits> any = reachability(free, domains, width, 0, kMaxPoints);
+    std::size_t target = width;
+    for (auto s = static_cast<std::size_t>(std::max<std::int64_t>(need, 0)); s < width; ++s) {
+        if (any[0].test(s)) {
+            target = s;
+            break;
         }
-        layer = std::move(next);
+    }
+    if (target == width) {
+        return {};
     }
 
-    const DpEntry* best = nullptr;
-    std::int64_t best_total = 0;
-    int best_spread = 0;
-    for (const auto& [key, entry] : layer) {
-        const auto [total, lo, hi] = key;
-        if (total < need) {
-            continue;
+    for (int spread = 0; spread <= kMaxPoints; ++spread) {
+        std::vector<int> best_effs, best_chosen;
+        for (int lo = 0; lo + spread <= kMaxPoints; ++lo) {
+            const std::vector<Bits> reach = reachability(free, domains, width, lo, lo + spread);
+            if (!reach[0].test(target)) {
+                continue;
+            }
+            std::vector<int> effs, chosen;
+            std::size_t left = target;
+            for (std::size_t i = 0; i < n; ++i) {
+                for (const Choice& c : domains[i]) { // ascending effective value
+                    const auto step = static_cast<std::size_t>(free[i].cq * c.eff);
+                    if (c.eff >= lo && c.eff <= lo + spread && step <= left &&
+                        reach[i + 1].test(left - step)) {
+                        effs.push_back(c.eff);
+                        chosen.push_back(c.chosen);
+                        left -= step;
+                        break;
+                    }
+                }
+            }
+            if (best_effs.empty() || effs < best_effs) {
+                best_effs = std::move(effs);
+                best_chosen = std::move(chosen);
+            }
         }
-        const int spread = hi - lo;
-        if (best == nullptr || total < best_total ||
-            (total == best_total &&
-             (spread < best_spread || (spread == best_spread && lex_better(entry, *best))))) {
-            best = &entry;
-            best_total = total;
-            best_spread = spread;
+        if (!best_effs.empty()) {
+            return best_chosen;
         }
     }
-    return best ? best->chosen : std::vector<int>{};
+    return {};
 }
 
 } // namespace

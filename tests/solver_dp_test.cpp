@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <map>
 #include <random>
 
@@ -212,4 +213,25 @@ TEST(SolverDp, MatchesBruteForce) {
             break;
         }
     }
+}
+
+TEST(SolverDp, ThirtyRemainingSubjectsIsFast) {
+    // The design promises an instant answer up to 30 remaining subjects.
+    Transcript t;
+    t.semesters.push_back(Semester{"Done", {}});
+    t.semesters.push_back(Semester{"Next", {}});
+    const double credits[] = {1.5, 3, 3.5, 4, 4.5};
+    const char* grades[] = {"A", "B", "C", "O"};
+    for (int i = 0; i < 20; ++i) {
+        t.semesters[0].subjects.push_back(graded("G" + std::to_string(i), "t", credits[i % 5], grades[i % 4]));
+    }
+    for (int i = 0; i < 30; ++i) {
+        t.semesters[1].subjects.push_back(remaining("R" + std::to_string(i), "t", credits[(i * 3) % 5]));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const auto r = ok(solve_target(t, 8.5));
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    EXPECT_TRUE(r.verdict == Verdict::Achievable || r.verdict == Verdict::Stretch);
+    EXPECT_EQ(r.suggested.size(), 30u);
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count(), 500);
 }
