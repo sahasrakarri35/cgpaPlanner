@@ -126,11 +126,14 @@ int cmd_predict(const std::string& file, const std::string& target_text,
     }
     out << "Verdict: " << to_string(r.verdict) << "\n";
     out << "Required average: " << format_gpa(r.required_average) << "\n";
-    out << "Min CGPA: " << format_gpa(r.min_cgpa) << "\n";
-    // Round down when Impossible, so the maximum never looks equal to the target it misses.
-    out << "Max CGPA: "
-        << (r.verdict == Verdict::Impossible ? format_gpa_down(r.max_cgpa) : format_gpa(r.max_cgpa))
-        << "\n";
+    // A bound that misses the target must not round up to look equal to it.
+    const std::string target = format_gpa(parse_target(target_text));
+    const auto format_bound = [&](double bound, bool misses_target) {
+        const std::string text = format_gpa(bound);
+        return misses_target && text == target ? format_gpa_down(bound) : text;
+    };
+    out << "Min CGPA: " << format_bound(r.min_cgpa, r.verdict != Verdict::AlreadyMet) << "\n";
+    out << "Max CGPA: " << format_bound(r.max_cgpa, r.verdict == Verdict::Impossible) << "\n";
     if (!r.suggested.empty()) {
         out << "Suggested grades:\n";
         for (const Suggestion& s : r.suggested) {

@@ -108,7 +108,7 @@ A remaining subject that retakes a graded course counts its credits once, and it
 | Stretch | The required average over the free credits is ≥ 9.0. |
 | Achievable | Anything else. |
 
-The required average is `(target × total credits − fixed and locked points) / free credits`, or 0 if that is negative. When the verdict is Impossible, Max CGPA is rounded down so it never looks equal to the target.
+The required average is `(target × total credits − fixed and locked points) / free credits`, or 0 if that is negative. A Min or Max CGPA that falls just short of the target is rounded down, so it never looks equal to it.
 
 **Suggested grades** are exact, never a heuristic. The solver chooses by these rules, in order:
 1. The smallest total that clears the target (least overshoot).
