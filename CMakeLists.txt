@@ -51,3 +51,10 @@ gtest_discover_tests(cgpa_tests DISCOVERY_MODE PRE_TEST)
 
 add_test(NAME cgpa_smoke COMMAND cgpa report ${CMAKE_SOURCE_DIR}/examples/sample_transcript.json)
 set_tests_properties(cgpa_smoke PROPERTIES PASS_REGULAR_EXPRESSION "CGPA: 7.25")
+
+# The web page has its own JavaScript calculator; check it against this program when Node is available.
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    add_test(NAME web_parity
+             COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/web/parity_test.js $<TARGET_FILE:cgpa>)
+endif()
