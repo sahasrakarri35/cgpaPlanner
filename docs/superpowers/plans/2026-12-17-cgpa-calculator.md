@@ -22,7 +22,6 @@
 - The solver's feasibility math is exact `int64`. The target must be in [0, 10] with at most 2 decimals. Stretch means a required average ≥ 9.0.
 - Exit codes: 0 ok, 1 usage, 2 validation/JSON error, listing all problems.
 - Build from a VS Developer shell: `cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure`.
-- Every commit message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
