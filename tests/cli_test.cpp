@@ -118,3 +118,20 @@ TEST(Cli, EmptyTranscript) {
     EXPECT_EQ(predict.code, 2);
     EXPECT_NE(predict.err.find("transcript has no subjects"), std::string::npos);
 }
+
+TEST(Cli, RequiredAverageIsZeroNotNegativeWhenAlreadyMet) {
+    const auto text = run({"predict", kSample, "--target", "6"});
+    EXPECT_NE(text.out.find("Verdict: Already met\nRequired average: 0.00\n"), std::string::npos)
+        << text.out;
+    const auto json = run({"predict", kSample, "--target", "6", "--json"});
+    EXPECT_EQ(nlohmann::json::parse(json.out)["required_average"], 0.0);
+}
+
+TEST(Cli, ImpossibleMaxCgpaNeverRoundsUpToTarget) {
+    // (4.25 * 8 + 6.5 * 7) / 10.75 = 7.3953..., which rounds to the 7.40 target.
+    const auto path = temp_file("just_short.json", R"({"semesters":[{"name":"S","subjects":[
+        {"code":"X1","credits":4.25,"grade":"A"},{"code":"X2","credits":6.5,"grade":"B+"}]}]})");
+    const auto r = run({"predict", path, "--target", "7.4"});
+    EXPECT_NE(r.out.find("Verdict: Impossible"), std::string::npos) << r.out;
+    EXPECT_NE(r.out.find("Max CGPA: 7.39\n"), std::string::npos) << r.out;
+}

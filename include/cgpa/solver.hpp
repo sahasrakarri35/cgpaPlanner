@@ -25,7 +25,7 @@ struct SolverResult {
     Verdict verdict{Verdict::Impossible};
     double min_cgpa{0};
     double max_cgpa{0};
-    std::optional<double> required_average; // nullopt when no free credits
+    std::optional<double> required_average; // never negative; nullopt when no free credits
     std::vector<Suggestion> suggested;      // free subjects in input order; empty for Impossible
     std::optional<double> projected_cgpa;   // nullopt for Impossible
 };

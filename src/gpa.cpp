@@ -58,14 +58,18 @@ CreditSummary credit_summary(const Transcript& t) {
                          static_cast<double>(gpa_credits) / 4.0};
 }
 
-std::string format_gpa(std::optional<double> v) {
-    if (!v) {
-        return "n/a";
-    }
-    const double rounded = std::floor(*v * 100.0 + 0.5 + 1e-9) / 100.0;
+namespace {
+std::string two_decimals(double v) {
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%.2f", rounded);
+    std::snprintf(buf, sizeof buf, "%.2f", v);
     return buf;
 }
+} // namespace
+
+std::string format_gpa(std::optional<double> v) {
+    return v ? two_decimals(std::floor(*v * 100.0 + 0.5 + 1e-9) / 100.0) : "n/a";
+}
+
+std::string format_gpa_down(double v) { return two_decimals(std::floor(v * 100.0 + 1e-9) / 100.0); }
 
 } // namespace cgpa

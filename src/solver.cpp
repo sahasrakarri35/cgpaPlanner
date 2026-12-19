@@ -266,7 +266,9 @@ solve_target(const Transcript& t, double target, const std::map<std::string, std
     r.max_cgpa = static_cast<double>(max_total) / C;
     const std::int64_t num = p.t100 * p.C - 100 * p.P;
     if (free_cq > 0) {
-        r.required_average = static_cast<double>(num) / (100.0 * static_cast<double>(free_cq));
+        // Fixed and locked points alone may already exceed the target: then nothing is needed.
+        r.required_average = static_cast<double>(std::max<std::int64_t>(num, 0)) /
+                             (100.0 * static_cast<double>(free_cq));
     }
 
     if (100 * min_total >= p.t100 * p.C) {
