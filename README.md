@@ -13,7 +13,7 @@ A small C++20 command-line tool for students on the **10-point CBCS scale**. It 
 
 All eight grades count toward GPA. F earns no credit.
 
-- **Credits:** can be fractional, in steps of 0.25 (`1.5`, `3.5`, …).
+- **Credits:** can be fractional, in steps of 0.25 (`1.5`, `3.5`, …), up to 100 per subject.
 - **Retakes:** if a course appears more than once, only its best grade counts.
 - **Ungraded subjects:** a subject with no grade is *remaining*. It is never counted as 0.
 
