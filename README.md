@@ -37,7 +37,7 @@ Dependencies come from `vcpkg.json` and are pinned to a vcpkg baseline:
 
 ## Usage
 
-The transcript is a JSON file; [`examples/sample_transcript.json`](examples/sample_transcript.json) is a 4-semester example. To create your own, use `cgpa new my.json`. It asks for each semester and subject, and a blank grade means the subject is still remaining.
+The transcript is a JSON file; [`examples/sample_transcript.json`](examples/sample_transcript.json) is a 4-semester example. To create your own, use `cgpa new my.json`. It asks for each semester and subject, and a blank grade means the subject is still remaining. It won't overwrite an existing file unless you add `--force`.
 
 ```json
 { "semesters": [ { "name": "Sem 1", "subjects": [

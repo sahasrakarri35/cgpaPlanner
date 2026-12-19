@@ -90,3 +90,23 @@ TEST(JsonIo, MissingFile) {
     EXPECT_FALSE(r.transcript);
     EXPECT_TRUE(any_contains(r.errors, "cannot open"));
 }
+
+TEST(JsonIo, TypeErrorsAndValueErrorsReportedTogether) {
+    const auto r = parse_transcript(
+        R"({"semesters":[{"name":"","subjects":[{"code":"A","credits":3.3,"grade":"B"},)"
+        R"({"code":"B","credits":0},{"code":"C","credits":-1}]},)"
+        R"({"name":"S2","subjects":[{"code":"D","credits":4,"grade":5}]}]})");
+    EXPECT_FALSE(r.transcript);
+    EXPECT_TRUE(any_contains(r.errors, "semesters[0].name"));
+    EXPECT_TRUE(any_contains(r.errors, "semesters[0].subjects[0].credits"));
+    EXPECT_TRUE(any_contains(r.errors, "semesters[0].subjects[1].credits"));
+    EXPECT_TRUE(any_contains(r.errors, "semesters[0].subjects[2].credits"));
+    EXPECT_TRUE(any_contains(r.errors, "semesters[1].subjects[0].grade: expected string"));
+    EXPECT_EQ(r.errors.size(), 5u);
+}
+
+TEST(JsonIo, MissingFieldReportedOnce) {
+    const auto r = parse_transcript(R"({"semesters":[{"subjects":[{"code":"A","credits":4}]}]})");
+    ASSERT_EQ(r.errors.size(), 1u);
+    EXPECT_EQ(r.errors[0], "semesters[0].name: missing");
+}

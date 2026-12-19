@@ -12,6 +12,8 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <set>
 #include <istream>
 #include <ostream>
 
@@ -172,11 +174,14 @@ std::optional<Subject> ask_subject(std::istream& in, std::ostream& out, std::str
         }
         char* end = nullptr;
         const double v = std::strtod(text->c_str(), &end);
-        if (!text->empty() && end == text->c_str() + text->size() && quarter_credits(v)) {
+        if (text->empty() || end != text->c_str() + text->size() || !quarter_credits(v)) {
+            out << "  Credits must be > 0 and a multiple of 0.25.\n";
+        } else if (v > kMaxCredits) {
+            out << "  Credits must be at most 100.\n";
+        } else {
             sub.credits = v;
             break;
         }
-        out << "  Credits must be > 0 and a multiple of 0.25.\n";
     }
     while (true) {
         const auto text = ask(in, out, "  Grade (blank = remaining): ");
@@ -195,8 +200,14 @@ std::optional<Subject> ask_subject(std::istream& in, std::ostream& out, std::str
     return sub;
 }
 
-int cmd_new(const std::string& file, std::istream& in, std::ostream& out, std::ostream& err) {
+int cmd_new(const std::string& file, bool force, std::istream& in, std::ostream& out,
+            std::ostream& err) {
+    if (!force && std::filesystem::exists(file)) {
+        err << file << " already exists; use --force to overwrite it\n";
+        return kUsage;
+    }
     Transcript t;
+    std::set<std::string> remaining_codes;
     std::size_t subjects = 0;
     bool eof = false;
     while (!eof) {
@@ -218,6 +229,12 @@ int cmd_new(const std::string& file, std::istream& in, std::ostream& out, std::o
             if (!sub) {
                 eof = true;
                 break;
+            }
+            const std::string key = normalize_course_code(sub->code);
+            if (!sub->grade && !remaining_codes.insert(key).second) {
+                out << "  " << key
+                    << " already has a remaining attempt in this transcript; subject not added.\n";
+                continue;
             }
             sem.subjects.push_back(std::move(*sub));
         }
@@ -267,6 +284,8 @@ int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream
     std::string out_file;
     auto* create = app.add_subcommand("new", "Enter semesters and subjects interactively");
     create->add_option("out", out_file, "Transcript JSON file to write")->required();
+    bool force = false;
+    create->add_flag("--force", force, "Overwrite the file if it already exists");
 
     std::vector<std::string> rest(args.begin() + (args.empty() ? 0 : 1), args.end());
     std::reverse(rest.begin(), rest.end()); // CLI11 expects the arguments reversed
@@ -278,7 +297,7 @@ int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream
     }
 
     if (create->parsed()) {
-        return cmd_new(out_file, in, out, err);
+        return cmd_new(out_file, force, in, out, err);
     }
     if (report->parsed()) {
         return cmd_report(file, as_json, out, err);

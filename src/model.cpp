@@ -61,6 +61,8 @@ std::vector<std::string> validate(const Transcript& t) {
             }
             if (!quarter_credits(sub.credits)) {
                 errors.push_back(path + ".credits: must be > 0 and a multiple of 0.25");
+            } else if (sub.credits > kMaxCredits) {
+                errors.push_back(path + ".credits: must be at most 100");
             }
             if (sub.grade && !grade_points(*sub.grade)) {
                 errors.push_back(path + ".grade: unknown grade " + *sub.grade);

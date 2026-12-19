@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -81,6 +82,7 @@ LoadResult parse_transcript(std::string_view json_text) {
             const std::string sp = "semesters[" + std::to_string(i) + "]";
             if (!sj.is_object()) {
                 rd.errors.push_back(sp + ": expected object");
+                t.semesters.emplace_back(); // placeholder keeps later indices aligned
                 continue;
             }
             Semester sem;
@@ -91,6 +93,7 @@ LoadResult parse_transcript(std::string_view json_text) {
                     const std::string bp = sp + ".subjects[" + std::to_string(j) + "]";
                     if (!bj.is_object()) {
                         rd.errors.push_back(bp + ": expected object");
+                        sem.subjects.emplace_back(); // placeholder keeps later indices aligned
                         continue;
                     }
                     Subject sub;
@@ -105,10 +108,23 @@ LoadResult parse_transcript(std::string_view json_text) {
             t.semesters.push_back(std::move(sem));
         }
     }
-    if (!rd.errors.empty()) {
-        return LoadResult{std::nullopt, std::move(rd.errors)};
+    // Report every problem at once: structural errors, then value errors from validate(),
+    // skipping value errors on a field (or element) that already has a structural error.
+    std::vector<std::string> errors = std::move(rd.errors);
+    const std::size_t structural = errors.size();
+    for (std::string& e : validate(t)) {
+        const std::string path = e.substr(0, e.find(':'));
+        const bool covered = std::any_of(errors.begin(), errors.begin() + static_cast<std::ptrdiff_t>(structural),
+                                         [&](const std::string& s) {
+                                             const std::string sp = s.substr(0, s.find(':'));
+                                             return path.compare(0, sp.size(), sp) == 0;
+                                         });
+        const bool redundant = structural > 0 && e == "transcript has no subjects";
+        if (!covered && !redundant) {
+            errors.push_back(std::move(e));
+        }
     }
-    if (auto errors = validate(t); !errors.empty()) {
+    if (!errors.empty()) {
         return LoadResult{std::nullopt, std::move(errors)};
     }
     return LoadResult{std::move(t), {}};

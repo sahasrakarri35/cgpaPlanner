@@ -8,7 +8,8 @@ jobs:
   windows-msvc:
     runs-on: windows-latest
     env:
-      VCPKG_ROOT: ${{ github.workspace }}/../vcpkg
+      # Not VCPKG_ROOT: msvc-dev-cmd overwrites that with Visual Studio's bundled vcpkg.
+      VCPKG_CLONE: ${{ github.workspace }}/../vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/../vcpkg-cache
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +20,10 @@ jobs:
       - name: Fetch vcpkg (full history, so the manifest baseline resolves)
         shell: pwsh
         run: |
-          git clone https://github.com/microsoft/vcpkg "$env:VCPKG_ROOT"
-          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+          git clone https://github.com/microsoft/vcpkg "$env:VCPKG_CLONE"
+          & "$env:VCPKG_CLONE/bootstrap-vcpkg.bat" -disableMetrics
           New-Item -ItemType Directory -Force "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          "VCPKG_ROOT=$env:VCPKG_CLONE" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Cache vcpkg binaries
         uses: actions/cache@v4

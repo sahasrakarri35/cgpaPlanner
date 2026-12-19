@@ -4,6 +4,8 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 
 namespace {
@@ -87,4 +89,37 @@ TEST(CliNew, EofMidSubjectDropsPartial) {
     const auto loaded = cgpa::load_transcript(path);
     ASSERT_TRUE(loaded.transcript);
     EXPECT_EQ(loaded.transcript->semesters.at(0).subjects.size(), 1u);
+}
+
+TEST(CliNew, DuplicateRemainingCourseSkipsOnlyThatSubject) {
+    const auto path = fresh_path("new_duplicate.json");
+    const auto r = run_new(path, "S\nX1\nT\n4\n\nx1\nT\n3\n\nX2\nT2\n2\nB\n\n\n");
+    ASSERT_EQ(r.code, 0) << r.err;
+    EXPECT_NE(r.out.find("X1 already has a remaining attempt"), std::string::npos);
+    const auto loaded = cgpa::load_transcript(path);
+    ASSERT_TRUE(loaded.transcript) << loaded.errors.front();
+    EXPECT_EQ(loaded.transcript->semesters.at(0).subjects.size(), 2u);
+}
+
+TEST(CliNew, RepromptsCreditsAboveLimit) {
+    const auto path = fresh_path("new_bigcredits.json");
+    const auto r = run_new(path, "S\nX1\nT\n500\n4\nA\n\n\n");
+    ASSERT_EQ(r.code, 0) << r.err;
+    EXPECT_NE(r.out.find("  Credits must be at most 100."), std::string::npos);
+}
+
+TEST(CliNew, RefusesToOverwriteExistingFile) {
+    const auto path = fresh_path("new_existing.json");
+    { std::ofstream(path) << "keep me"; }
+    std::istringstream in("S\nX1\nT\n4\nA\n\n\n");
+    std::ostringstream out, err;
+    EXPECT_EQ(cgpa::run_cli({"cgpa", "new", path}, in, out, err), 1);
+    EXPECT_NE(err.str().find("already exists"), std::string::npos);
+    std::ifstream f(path);
+    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(content, "keep me");
+
+    std::istringstream in2("S\nX1\nT\n4\nA\n\n\n");
+    std::ostringstream out2, err2;
+    EXPECT_EQ(cgpa::run_cli({"cgpa", "new", path, "--force"}, in2, out2, err2), 0) << err2.str();
 }

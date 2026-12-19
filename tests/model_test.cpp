@@ -73,3 +73,11 @@ TEST(Validate, NoSubjectsRejected) {
 }
 
 TEST(NormalizeCourseCode, TrimsAndUppercases) { EXPECT_EQ(normalize_course_code(" cs201 "), "CS201"); }
+
+TEST(Validate, RejectsAbsurdCredits) {
+    Transcript t{{Semester{"S", {Subject{"X", "t", 100000000, std::nullopt, std::nullopt},
+                                 Subject{"Y", "t", 100, "A", std::nullopt}}}}};
+    const auto errors = validate(t);
+    ASSERT_EQ(errors.size(), 1u);
+    EXPECT_TRUE(any_contains(errors, "semesters[0].subjects[0].credits: must be at most 100"));
+}
