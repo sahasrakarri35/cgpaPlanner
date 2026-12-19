@@ -14,6 +14,7 @@ endif()
 
 add_library(cgpa_core STATIC
     src/scale.cpp
+    src/model.cpp
 )
 target_include_directories(cgpa_core PUBLIC include)
 target_link_libraries(cgpa_core PRIVATE cgpa_warnings)
@@ -22,6 +23,7 @@ enable_testing()
 find_package(GTest CONFIG REQUIRED)
 add_executable(cgpa_tests
     tests/scale_test.cpp
+    tests/model_test.cpp
 )
 target_link_libraries(cgpa_tests PRIVATE cgpa_core cgpa_warnings GTest::gtest_main)
 include(GoogleTest)
