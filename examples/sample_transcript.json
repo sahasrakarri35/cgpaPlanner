@@ -1,0 +1,39 @@
+{
+  "semesters": [
+    {
+      "name": "Sem 1",
+      "subjects": [
+        { "code": "MA101", "title": "Calculus", "credits": 4, "grade": "A" },
+        { "code": "PH101", "title": "Physics", "credits": 3, "grade": "B+" },
+        { "code": "CS101", "title": "Programming", "credits": 4, "grade": "O" },
+        { "code": "HS101", "title": "English", "credits": 1.5, "grade": "F" }
+      ]
+    },
+    {
+      "name": "Sem 2",
+      "subjects": [
+        { "code": "MA102", "title": "Linear Algebra", "credits": 4, "grade": "A+" },
+        { "code": "CS102", "title": "OOP", "credits": 4, "grade": "B" },
+        { "code": "EE101", "title": "Circuits", "credits": 3, "grade": "C" },
+        { "code": "HS101", "title": "English", "credits": 1.5, "grade": "B" }
+      ]
+    },
+    {
+      "name": "Sem 3",
+      "subjects": [
+        { "code": "CS201", "title": "DSA", "credits": 4, "grade": "A" },
+        { "code": "CS202", "title": "DBMS", "credits": 3.5, "grade": "B+" },
+        { "code": "MA201", "title": "Probability", "credits": 4, "grade": "P" },
+        { "code": "CS203", "title": "DSA Lab", "credits": 1.5, "grade": "O" }
+      ]
+    },
+    {
+      "name": "Sem 4",
+      "subjects": [
+        { "code": "CS301", "title": "Operating Systems", "credits": 4 },
+        { "code": "CS302", "title": "Networks", "credits": 3 },
+        { "code": "CS303", "title": "Networks Lab", "credits": 1.5, "locked": "A+" }
+      ]
+    }
+  ]
+}
