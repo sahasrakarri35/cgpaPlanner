@@ -25,6 +25,13 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(cgpa_io STATIC src/json_io.cpp)
 target_link_libraries(cgpa_io PUBLIC cgpa_core nlohmann_json::nlohmann_json PRIVATE cgpa_warnings)
 
+find_package(CLI11 CONFIG REQUIRED)
+add_library(cgpa_cli STATIC src/cli.cpp)
+target_link_libraries(cgpa_cli PUBLIC cgpa_io PRIVATE CLI11::CLI11 cgpa_warnings)
+
+add_executable(cgpa apps/cgpa/main.cpp)
+target_link_libraries(cgpa PRIVATE cgpa_cli cgpa_warnings)
+
 enable_testing()
 find_package(GTest CONFIG REQUIRED)
 add_executable(cgpa_tests
@@ -34,8 +41,12 @@ add_executable(cgpa_tests
     tests/solver_test.cpp
     tests/solver_dp_test.cpp
     tests/json_io_test.cpp
+    tests/cli_test.cpp
 )
-target_link_libraries(cgpa_tests PRIVATE cgpa_io cgpa_warnings GTest::gtest_main)
+target_link_libraries(cgpa_tests PRIVATE cgpa_cli cgpa_warnings GTest::gtest_main)
 target_compile_definitions(cgpa_tests PRIVATE CGPA_EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/examples")
 include(GoogleTest)
 gtest_discover_tests(cgpa_tests DISCOVERY_MODE PRE_TEST)
+
+add_test(NAME cgpa_smoke COMMAND cgpa report ${CMAKE_SOURCE_DIR}/examples/sample_transcript.json)
+set_tests_properties(cgpa_smoke PROPERTIES PASS_REGULAR_EXPRESSION "CGPA: 7.25")
