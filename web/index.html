@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CGPA Planner</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f8cdd6; --sheet: #ffffff; --ink: #33202a; --soft: #6b4856; --line: #efd2da; --field: #fdf2f5;
+  --accent: #a12c5b; --accent-ink: #ffffff; --aim: #a12c5b; --aim-ink: #ffffff;
+  --good: #1b6e45; --warn: #8a5200; --bad: #a82a2a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1680px; margin: 0 auto; padding: 16px 24px 32px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+h1 { font-size: 1.35rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 38px; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.planner { position: sticky; top: 16px; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.cgpa { font-size: 3.6rem; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.soft { color: var(--soft); font-size: .9rem; }
+.target { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+.target-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.target-row label { font-weight: 600; }
+#target[type=number] { width: 92px; font-size: 1.25rem; font-weight: 600; text-align: right; }
+input[type=range] { width: 100%; margin: 12px 0 2px; accent-color: var(--accent); }
+.verdict { font-size: 1.2rem; font-weight: 650; line-height: 1.3; margin: 16px 0 4px; }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 14px 0 0; font-size: .95rem; }
+dt { color: var(--soft); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.note { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 6px 6px 6px 16px; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; }
+.note[hidden] { display: none; }
+#semesters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.semester { display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.sem-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sem-head input { font-weight: 650; flex: 1; min-width: 0; }
+.sgpa { width: 80px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row, .cols { display: grid; grid-template-columns: 88px minmax(0, 1fr) 66px 92px 34px; gap: 6px; align-items: center; }
+.cols { color: var(--soft); font-size: .82rem; padding: 0 0 4px; }
+.cols span { padding-left: 8px; }
+.row { padding: 4px 0; border-top: 1px solid var(--line); }
+input:not([type=range]), select { width: 100%; background: var(--field); border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; min-height: 38px; }
+input:not([type=range]):hover, select:hover { border-color: var(--line); }
+[aria-invalid=true] { border-color: var(--bad) !important; }
+.code { text-transform: uppercase; }
+.plan { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 8px; }
+.plan:empty { display: none; }
+.plan select { flex: 1; min-width: 0; margin-left: -8px; }
+.aim { background: var(--aim); color: var(--aim-ink); font-weight: 700; border-radius: 6px; white-space: nowrap; width: 92px; padding: 5px 0; text-align: center; }
+.del { background: none; border-color: transparent; padding: 0; width: 34px; color: var(--soft); font-size: 1.2rem; }
+.problem { grid-column: 1 / -1; color: var(--bad); font-size: .88rem; padding-left: 8px; }
+.problem:empty { display: none; }
+.row .del { grid-row: 1; grid-column: 5; }
+.add { margin-top: auto; align-self: flex-start; }
+.row:last-of-type { margin-bottom: 8px; }
+footer { margin-top: 16px; max-width: 70ch; }
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .planner { position: static; order: -1; }
+}
+@media (min-width: 641px) {
+  button, input:not([type=range]), select { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+}
+@media (min-width: 641px) and (max-width: 1080px) {
+  .planner { display: grid; grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .target { grid-column: 2; grid-row: 1 / 4; margin: 0; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  main { padding: 16px 12px 48px; }
+  .cols { display: none; }
+  .row { grid-template-columns: 92px minmax(0, 1fr) 40px; padding: 12px 0; }
+  .row .credits { grid-row: 2; } .row .grade { grid-row: 2; grid-column: 2 / 4; }
+  .row .plan { grid-row: 3; grid-column: 1 / -1; padding-left: 0; } .plan select { margin-left: 0; }
+  .row .del { grid-row: 1; grid-column: 3; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CGPA Planner</h1>
+    <div class="actions">
+      <button id="open">Open file</button>
+      <button id="save">Save file</button>
+      <button id="clear">Clear all</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <div class="note" id="note" role="status" hidden><span id="note-text"></span><button id="own">Enter my own grades</button></div>
+  <div class="layout">
+    <section aria-label="Your semesters">
+      <div id="semesters"></div>
+      <button id="add-semester">Add semester</button>
+      <footer class="soft">10-point CBCS scale. If you repeat a course, only your best grade counts. Your grades stay in this browser and are never uploaded.</footer>
+    </section>
+    <aside class="planner" aria-label="CGPA and target">
+      <h2>CGPA so far</h2>
+      <div class="cgpa" id="cgpa"></div>
+      <div class="soft" id="credits"></div>
+      <div class="target">
+        <div class="target-row"><label for="target">Target CGPA</label><input id="target" type="number" min="0" max="10" step="0.01" inputmode="decimal"></div>
+        <input id="slider" type="range" min="0" max="10" step="0.05" aria-label="Target CGPA slider">
+        <div aria-live="polite"><p class="verdict" id="verdict"></p><p class="soft" id="detail" style="margin:0"></p></div>
+        <dl id="numbers"></dl>
+      </div>
+    </aside>
+  </div>
+</main>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

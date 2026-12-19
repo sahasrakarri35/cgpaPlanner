@@ -5,6 +5,12 @@ A small C++20 command-line tool for students on the **10-point CBCS scale**. It 
 - **Calculates your grades:** SGPA for each semester and your overall CGPA, weighted by credits.
 - **Plans what you need:** "what grades do I need in my remaining subjects to reach a CGPA of X?" It gives an honest answer, including when the target is out of reach.
 
+## Web page
+
+Open [`web/index.html`](web/index.html) in a browser. There is nothing to install or build. Edit your semesters, move the target, and the page shows the grades to aim for. Your grades stay in that browser; **Save file** and **Open file** use the same JSON format as the command line.
+
+The page has its own JavaScript version of the calculator (`web/engine.js`). `tests/web/parity_test.js` compares it with the C++ program on 300 random transcripts; CTest runs it when Node is installed.
+
 ## Grading scale
 
 | Grade  | O  | A+ | A | B+ | B | C | P | F |
@@ -108,7 +114,7 @@ A remaining subject that retakes a graded course counts its credits once, and it
 | Stretch | The required average over the free credits is ≥ 9.0. |
 | Achievable | Anything else. |
 
-The required average is `(target × total credits − fixed and locked points) / free credits`, or 0 if that is negative. When the verdict is Impossible, Max CGPA is rounded down so it never looks equal to the target.
+The required average is `(target × total credits − fixed and locked points) / free credits`, or 0 if that is negative. A Min or Max CGPA that falls just short of the target is rounded down, so it never looks equal to it.
 
 **Suggested grades** are exact, never a heuristic. The solver chooses by these rules, in order:
 1. The smallest total that clears the target (least overshoot).
@@ -123,6 +129,7 @@ The least total comes from subset-sum reachability over the possible point total
 include/cgpa/   public headers: scale, model, gpa, solver, json_io, cli
 src/            implementation (cgpa_core has no dependencies; cgpa_io adds JSON; cgpa_cli adds CLI11)
 apps/cgpa/      the executable
+web/            the web page (engine.js calculates, app.js is the interface)
 tests/          GoogleTest suite (written test-first)
 examples/       sample transcript
 ```

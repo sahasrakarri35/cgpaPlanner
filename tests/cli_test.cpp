@@ -135,3 +135,13 @@ TEST(Cli, ImpossibleMaxCgpaNeverRoundsUpToTarget) {
     EXPECT_NE(r.out.find("Verdict: Impossible"), std::string::npos) << r.out;
     EXPECT_NE(r.out.find("Max CGPA: 7.39\n"), std::string::npos) << r.out;
 }
+
+TEST(Cli, MinCgpaNeverRoundsUpToTarget) {
+    // Worst case (5.25 * 8 + 5.5 * 7) / 11 = 7.3181..., which rounds to the 7.32 target.
+    const auto path = temp_file("min_short.json", R"({"semesters":[{"name":"S","subjects":[
+        {"code":"X1","credits":5.25,"grade":"A"},{"code":"X2","credits":5.5,"grade":"B+"},
+        {"code":"X3","credits":0.25}]}]})");
+    const auto r = run({"predict", path, "--target", "7.32"});
+    EXPECT_NE(r.out.find("Verdict: Achievable"), std::string::npos) << r.out;
+    EXPECT_NE(r.out.find("Min CGPA: 7.31\n"), std::string::npos) << r.out;
+}
