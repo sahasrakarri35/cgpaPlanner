@@ -21,6 +21,10 @@ add_library(cgpa_core STATIC
 target_include_directories(cgpa_core PUBLIC include)
 target_link_libraries(cgpa_core PRIVATE cgpa_warnings)
 
+find_package(nlohmann_json CONFIG REQUIRED)
+add_library(cgpa_io STATIC src/json_io.cpp)
+target_link_libraries(cgpa_io PUBLIC cgpa_core nlohmann_json::nlohmann_json PRIVATE cgpa_warnings)
+
 enable_testing()
 find_package(GTest CONFIG REQUIRED)
 add_executable(cgpa_tests
@@ -29,7 +33,9 @@ add_executable(cgpa_tests
     tests/gpa_test.cpp
     tests/solver_test.cpp
     tests/solver_dp_test.cpp
+    tests/json_io_test.cpp
 )
-target_link_libraries(cgpa_tests PRIVATE cgpa_core cgpa_warnings GTest::gtest_main)
+target_link_libraries(cgpa_tests PRIVATE cgpa_io cgpa_warnings GTest::gtest_main)
+target_compile_definitions(cgpa_tests PRIVATE CGPA_EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/examples")
 include(GoogleTest)
 gtest_discover_tests(cgpa_tests DISCOVERY_MODE PRE_TEST)
