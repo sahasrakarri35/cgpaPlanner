@@ -28,6 +28,7 @@ add_executable(cgpa_tests
     tests/model_test.cpp
     tests/gpa_test.cpp
     tests/solver_test.cpp
+    tests/solver_dp_test.cpp
 )
 target_link_libraries(cgpa_tests PRIVATE cgpa_core cgpa_warnings GTest::gtest_main)
 include(GoogleTest)

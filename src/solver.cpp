@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <tuple>
 
 namespace cgpa {
 namespace {
@@ -107,6 +108,70 @@ std::variant<Problem, SolverError> build_problem(const Transcript& t, double tar
     return p;
 }
 
+struct DpEntry {
+    std::vector<int> effs;   // effective points per free subject so far
+    std::vector<int> chosen; // grade points to suggest per free subject so far
+};
+
+bool lex_better(const DpEntry& a, const DpEntry& b) {
+    return a.effs < b.effs || (a.effs == b.effs && a.chosen < b.chosen);
+}
+
+// Exact search for the free-subject grades: least free total >= need, then the least spread
+// of effective points, then the lexicographically smallest effective points (input order),
+// then the lowest chosen grades. The state keeps (total, lo, hi) because spread is not
+// decomposable; within a state the lexicographic order is preserved by extension.
+std::vector<int> solve_dp(const std::vector<FreeSubject>& free, std::int64_t need) {
+    using Key = std::tuple<std::int64_t, int, int>;
+    std::map<Key, DpEntry> layer{{Key{0, kMaxPoints + 1, -1}, DpEntry{}}};
+    for (const FreeSubject& f : free) {
+        // Effective values: the floor (suggest F, the lowest grade that leaves it unchanged)
+        // and every grade above the floor.
+        std::vector<std::pair<int, int>> domain{{f.floor, 0}};
+        for (const Grade& g : grades_ascending()) {
+            if (g.points > f.floor) {
+                domain.emplace_back(g.points, g.points);
+            }
+        }
+        std::map<Key, DpEntry> next;
+        for (const auto& [key, entry] : layer) {
+            const auto [total, lo, hi] = key;
+            for (const auto& [eff, chosen] : domain) {
+                DpEntry cand = entry;
+                cand.effs.push_back(eff);
+                cand.chosen.push_back(chosen);
+                const Key k{total + f.cq * eff, std::min(lo, eff), std::max(hi, eff)};
+                auto it = next.find(k);
+                if (it == next.end()) {
+                    next.emplace(k, std::move(cand));
+                } else if (lex_better(cand, it->second)) {
+                    it->second = std::move(cand);
+                }
+            }
+        }
+        layer = std::move(next);
+    }
+
+    const DpEntry* best = nullptr;
+    std::int64_t best_total = 0;
+    int best_spread = 0;
+    for (const auto& [key, entry] : layer) {
+        const auto [total, lo, hi] = key;
+        if (total < need) {
+            continue;
+        }
+        const int spread = hi - lo;
+        if (best == nullptr || total < best_total ||
+            (total == best_total &&
+             (spread < best_spread || (spread == best_spread && lex_better(entry, *best))))) {
+            best = &entry;
+            best_total = total;
+            best_spread = spread;
+        }
+    }
+    return best ? best->chosen : std::vector<int>{};
+}
+
 } // namespace
 
 std::string_view to_string(Verdict v) {
@@ -159,6 +224,14 @@ solve_target(const Transcript& t, double target, const std::map<std::string, std
         r.verdict = Verdict::Impossible;
     } else {
         r.verdict = num >= 900 * free_cq ? Verdict::Stretch : Verdict::Achievable;
+        const std::int64_t need = (num + 99) / 100; // num > 0 here
+        const std::vector<int> chosen = solve_dp(p.free, need);
+        std::int64_t free_total = 0;
+        for (std::size_t i = 0; i < p.free.size(); ++i) {
+            r.suggested.push_back({p.free[i].code, std::string(grade_for_points(chosen[i]))});
+            free_total += p.free[i].cq * std::max(p.free[i].floor, chosen[i]);
+        }
+        r.projected_cgpa = static_cast<double>(p.P + free_total) / C;
     }
     return r;
 }
