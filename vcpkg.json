@@ -1,0 +1,6 @@
+{
+  "name": "cgpa-planner",
+  "version-string": "0.1.0",
+  "dependencies": ["nlohmann-json", "cli11", "gtest"],
+  "builtin-baseline": "8b4495a24d1c45b37f62bd381cd7c658810c8bc6"
+}
