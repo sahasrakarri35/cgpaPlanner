@@ -2,12 +2,14 @@
 
 #include "cgpa/gpa.hpp"
 #include "cgpa/json_io.hpp"
+#include "cgpa/scale.hpp"
 #include "cgpa/solver.hpp"
 
 #include <CLI/CLI.hpp>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <istream>
@@ -136,11 +138,115 @@ int cmd_predict(const std::string& file, const std::string& target_text,
     return kOk;
 }
 
+std::string trim(std::string s) {
+    const auto not_space = [](unsigned char c) { return std::isspace(c) == 0; };
+    s.erase(s.begin(), std::find_if(s.begin(), s.end(), not_space));
+    s.erase(std::find_if(s.rbegin(), s.rend(), not_space).base(), s.end());
+    return s;
+}
+
+// Prompts and reads one trimmed line; nullopt at end of input.
+std::optional<std::string> ask(std::istream& in, std::ostream& out, const char* prompt) {
+    out << prompt << std::flush;
+    std::string line;
+    if (!std::getline(in, line)) {
+        out << "\n";
+        return std::nullopt;
+    }
+    return trim(line);
+}
+
+// Reads one subject after its code. nullopt at end of input (the partial subject is dropped).
+std::optional<Subject> ask_subject(std::istream& in, std::ostream& out, std::string code) {
+    Subject sub;
+    sub.code = std::move(code);
+    const auto title = ask(in, out, "  Title: ");
+    if (!title) {
+        return std::nullopt;
+    }
+    sub.title = *title;
+    while (true) {
+        const auto text = ask(in, out, "  Credits: ");
+        if (!text) {
+            return std::nullopt;
+        }
+        char* end = nullptr;
+        const double v = std::strtod(text->c_str(), &end);
+        if (!text->empty() && end == text->c_str() + text->size() && quarter_credits(v)) {
+            sub.credits = v;
+            break;
+        }
+        out << "  Credits must be > 0 and a multiple of 0.25.\n";
+    }
+    while (true) {
+        const auto text = ask(in, out, "  Grade (blank = remaining): ");
+        if (!text) {
+            return std::nullopt;
+        }
+        if (text->empty()) {
+            break;
+        }
+        if (const auto canonical = canonical_grade(*text)) {
+            sub.grade = std::string(*canonical);
+            break;
+        }
+        out << "  Unknown grade. Use O, A+, A, B+, B, C, P, F or blank.\n";
+    }
+    return sub;
+}
+
+int cmd_new(const std::string& file, std::istream& in, std::ostream& out, std::ostream& err) {
+    Transcript t;
+    std::size_t subjects = 0;
+    bool eof = false;
+    while (!eof) {
+        const auto name = ask(in, out, "Semester name (blank to finish): ");
+        if (!name || name->empty()) {
+            break;
+        }
+        Semester sem{*name, {}};
+        while (true) {
+            const auto code = ask(in, out, "  Course code (blank to end semester): ");
+            if (!code) {
+                eof = true;
+                break;
+            }
+            if (code->empty()) {
+                break;
+            }
+            auto sub = ask_subject(in, out, *code);
+            if (!sub) {
+                eof = true;
+                break;
+            }
+            sem.subjects.push_back(std::move(*sub));
+        }
+        if (!sem.subjects.empty()) {
+            subjects += sem.subjects.size();
+            t.semesters.push_back(std::move(sem));
+        }
+    }
+    if (subjects == 0) {
+        out << "Nothing entered; no file written.\n";
+        return kUsage;
+    }
+    if (auto errors = validate(t); !errors.empty()) {
+        return print_errors(errors, err);
+    }
+    std::string error;
+    if (!save_transcript(file, t, error)) {
+        err << error << "\n";
+        return kInvalid;
+    }
+    out << "Saved " << file << " (" << t.semesters.size() << " semesters, " << subjects
+        << " subjects).\n";
+    return kOk;
+}
+
 } // namespace
 
 int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream& out,
             std::ostream& err) {
-    (void)in;
     CLI::App app{"CBCS SGPA/CGPA calculator and target-grade solver", "cgpa"};
     app.require_subcommand(1);
 
@@ -158,6 +264,10 @@ int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream
     predict->add_option("--lock", locks, "Commit to a grade: CODE=GRADE (repeatable)");
     predict->add_flag("--json", as_json, "Machine-readable output");
 
+    std::string out_file;
+    auto* create = app.add_subcommand("new", "Enter semesters and subjects interactively");
+    create->add_option("out", out_file, "Transcript JSON file to write")->required();
+
     std::vector<std::string> rest(args.begin() + (args.empty() ? 0 : 1), args.end());
     std::reverse(rest.begin(), rest.end()); // CLI11 expects the arguments reversed
     try {
@@ -167,6 +277,9 @@ int run_cli(const std::vector<std::string>& args, std::istream& in, std::ostream
         return code == 0 ? kOk : kUsage;
     }
 
+    if (create->parsed()) {
+        return cmd_new(out_file, in, out, err);
+    }
     if (report->parsed()) {
         return cmd_report(file, as_json, out, err);
     }

@@ -42,6 +42,7 @@ add_executable(cgpa_tests
     tests/solver_dp_test.cpp
     tests/json_io_test.cpp
     tests/cli_test.cpp
+    tests/cli_new_test.cpp
 )
 target_link_libraries(cgpa_tests PRIVATE cgpa_cli cgpa_warnings GTest::gtest_main)
 target_compile_definitions(cgpa_tests PRIVATE CGPA_EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/examples")
